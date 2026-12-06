@@ -1,0 +1,59 @@
+{
+  "_meta": {
+    "description": "检索评测用例：直接拿用户的原话去查知识库，看返回的段落里有没有正确的那一段。不调用模型。",
+    "fields": {
+      "query": "用户的原话",
+      "expected": "正确答案所在的段落标题（## 后面的文字）。返回结果里有其中任意一个就算命中。空列表表示知识库里没有答案，应该返回「没有找到」",
+      "type": "keyword = 用词和知识库一样；colloquial = 口语化，用词和知识库对不上；none = 知识库里没有答案"
+    }
+  },
+  "cases": [
+    {"id": "R01", "type": "keyword", "query": "4U和5U有什么区别",
+     "expected": ["重量：3U、4U、5U 是什么意思"]},
+    {"id": "R02", "type": "keyword", "query": "新手拉多少磅",
+     "expected": ["拉线磅数怎么选", "新手应该买什么样的球拍"]},
+    {"id": "R03", "type": "keyword", "query": "球速77适合什么温度",
+     "expected": ["球速是什么意思：76、77、78 是什么"]},
+    {"id": "R04", "type": "keyword", "query": "鹅毛球还是鸭毛球",
+     "expected": ["鹅毛球和鸭毛球有什么区别"]},
+    {"id": "R05", "type": "keyword", "query": "跑鞋能打羽毛球吗",
+     "expected": ["羽毛球鞋和跑鞋有什么区别", "穿跑鞋打羽毛球有什么风险", "为什么需要专门的羽毛球鞋"]},
+
+    {"id": "C01", "type": "colloquial", "query": "挥拍特别累，打一会儿胳膊就酸了",
+     "expected": ["拉线磅数怎么选", "中杆软硬：软杆和硬杆的区别", "重量：3U、4U、5U 是什么意思"]},
+    {"id": "C02", "type": "colloquial", "query": "杀球总是没力量，拍子该怎么选",
+     "expected": ["平衡点：进攻拍、防守拍、均衡拍是什么意思"]},
+    {"id": "C03", "type": "colloquial", "query": "在球馆里老是脚底打滑",
+     "expected": ["羽毛球鞋多久换一次", "羽毛球鞋和跑鞋有什么区别", "为什么需要专门的羽毛球鞋", "穿跑鞋打羽毛球有什么风险"]},
+    {"id": "C04", "type": "colloquial", "query": "球总是飞出底线是怎么回事",
+     "expected": ["怎么测试球速是否合适", "球速是什么意思：76、77、78 是什么"]},
+    {"id": "C05", "type": "colloquial", "query": "球放了一个冬天，毛一碰就断",
+     "expected": ["羽毛球怎么保存"]},
+    {"id": "C06", "type": "colloquial", "query": "我手比较小，拍柄握着太粗",
+     "expected": ["握把粗细：G4、G5 是什么意思"]},
+    {"id": "C07", "type": "colloquial", "query": "我脚比较肥，鞋子总是挤脚",
+     "expected": ["宽脚选羽毛球鞋的建议"]},
+    {"id": "C08", "type": "colloquial", "query": "鞋底在地板上留黑印子，球馆不让穿",
+     "expected": ["什么是不留痕鞋底（non-marking）"]},
+    {"id": "C09", "type": "colloquial", "query": "刚开始学打球，第一支拍子买什么样的",
+     "expected": ["新手应该买什么样的球拍"]},
+    {"id": "C10", "type": "colloquial", "query": "我刚学，能不能直接买林丹用的那种顶级拍子",
+     "expected": ["新手要不要买高端球拍"]},
+    {"id": "C11", "type": "colloquial", "query": "球头的软木坏了还能接着打吗",
+     "expected": ["球什么时候该换"]},
+    {"id": "C12", "type": "colloquial", "query": "鞋已经穿了一年，还要不要换新的",
+     "expected": ["羽毛球鞋多久换一次"]},
+    {"id": "C13", "type": "colloquial", "query": "上下班路上能穿打球的鞋走路吗",
+     "expected": ["羽毛球鞋可以穿到室外吗"]},
+    {"id": "C14", "type": "colloquial", "query": "塑料的球和真羽毛做的球哪个好",
+     "expected": ["毛片球和尼龙球怎么选", "羽毛球有哪几种"]},
+
+    {"id": "X01", "type": "none", "query": "怎么提高反手", "expected": []},
+    {"id": "X02", "type": "none", "query": "双打站位怎么站", "expected": []},
+    {"id": "X03", "type": "none", "query": "今天天气怎么样", "expected": []},
+    {"id": "C15", "type": "colloquial", "query": "我打高远球总是打不到后场",
+    "expected": ["平衡点：进攻拍、防守拍、均衡拍是什么意思", "中杆软硬：软杆和硬杆的区别", "拉线磅数怎么选", "怎么测试球速是否合适"]},
+    {"id": "X04", "type": "none", "query": "球拍断了能保修吗", "expected": []},
+    {"id": "X05", "type": "none", "query": "怎么报名业余比赛", "expected": []}
+  ]
+}

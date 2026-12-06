@@ -1,0 +1,29 @@
+# Secrets
+.env
+
+# Generated: run `python embed_knowledge.py` to rebuild
+knowledge/embeddings.json
+
+# Per-user runtime state
+conversations/
+profiles/
+
+# Agent step-by-step trace log
+trace.jsonl
+
+# Evaluation output (two samples are kept in the repo)
+eval_results_*.json
+!eval_results_20261108_1400.json
+!eval_results_20261108_1348.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
