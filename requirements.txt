@@ -1,0 +1,9 @@
+# Pinned loosely: these are stable APIs and the project is small.
+fastapi>=0.115
+uvicorn[standard]>=0.32
+openai>=1.54
+httpx>=0.27
+python-dotenv>=1.0
+pydantic>=2.9
+# The chat page. server.py mounts it at "/" so the API and the page share a port.
+gradio>=5.0,<6

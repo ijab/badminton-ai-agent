@@ -1,0 +1,23 @@
+# Secrets never enter the image
+.env
+
+# Per-user runtime state
+conversations/
+profiles/
+trace.jsonl
+
+# Built at container start, not baked in
+knowledge/embeddings.json
+
+# Evaluation output
+eval_results_*.json
+
+# Python / tooling
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.git/
+.gitignore
+.vscode/
+.idea/

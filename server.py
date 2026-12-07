@@ -87,3 +87,17 @@ def reset(user_id: str):
     """清空某个用户的对话记录（档案保留）。测试时用。"""
     clear_conversation(check_user_id(user_id))
     return {"status": "cleared"}
+
+
+# ---------------------------------------------------------------------------
+# 把聊天网页挂在 "/" 上，接口和网页共用一个端口。
+#
+# 本地可以开两个进程（uvicorn 一个、web_ui.py 一个），但容器平台只暴露一个端口，
+# 所以线上要走这条路：/ 是网页，/chat 和 /health 还是原来的接口，/docs 也还在。
+#
+# 必须放在文件末尾——上面的路由要先注册完，再交给 mount_gradio_app。
+# ---------------------------------------------------------------------------
+import gradio as gr                  # noqa: E402
+from web_ui import demo              # noqa: E402
+
+app = gr.mount_gradio_app(app, demo, path="/")

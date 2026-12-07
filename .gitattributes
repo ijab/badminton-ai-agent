@@ -1,0 +1,6 @@
+# Shell scripts must keep LF endings. A CRLF shebang makes a Linux container
+# fail at startup with a confusing "no such file or directory" on the script
+# itself. Git on Windows would otherwise convert these on checkout.
+*.sh text eol=lf
+Dockerfile text eol=lf
+docker-entrypoint.sh text eol=lf

@@ -4,20 +4,42 @@ web_ui.py：羽毛球助手的聊天网页。
 安装（只需一次）：
     pip install gradio
 
-启动（要开两个命令行窗口）：
-    窗口 1：python -m uvicorn server:app --port 8000      ← 先启动接口
-    窗口 2：python web_ui.py                               ← 再启动网页
+两种跑法：
 
-然后用浏览器打开 http://127.0.0.1:7860
-同一个 Wi-Fi 下的手机，打开 http://<这台电脑的IP>:7860 也能用。
+1. 本地开发 —— 两个进程，用名字区分用户
+       窗口 1：python -m uvicorn server:app --port 8000      ← 先启动接口
+       窗口 2：python web_ui.py                               ← 再启动网页
+   然后用浏览器打开 http://127.0.0.1:7860
+   同一个 Wi-Fi 下的手机，打开 http://<这台电脑的IP>:7860 也能用。
+
+2. 部署 —— 一个进程，接口和网页共用一个端口
+   server.py 末尾用 mount_gradio_app 把这个页面挂在 "/" 上。
+   容器平台（App Runner、ECS 等）只暴露一个端口，所以线上必须走这种方式。
+
+环境变量：
+    PORT           接口监听的端口。挂载模式下网页要调自己，靠它拼出地址。
+    API_BASE_URL   直接指定接口地址，优先于 PORT。一般不用设。
+    PUBLIC_DEMO    设成 1 进入公开演示模式，见下面 PUBLIC_DEMO 的注释。
 """
 import json
+import os
 import re
+import uuid
 
 import gradio as gr
 import httpx
 
-SERVER_URL = "http://127.0.0.1:8000"
+# 挂在 server.py 里时，接口就是本进程自己，端口由 PORT 决定（容器里是 8080）。
+# 单独跑 web_ui.py 时，接口在另一个进程的 8000 端口。
+SERVER_URL = os.getenv("API_BASE_URL") or f"http://127.0.0.1:{os.getenv('PORT', '8000')}"
+
+# 公开演示模式。
+# 名字是唯一的身份，谁填 ijab 就能读到 ijab 的全部聊天记录——本地自己用没问题，
+# 挂到公网上就是漏洞。所以演示模式里不让访客填名字：每打开一次页面自动分配一个
+# 随机 id，访客之间互相看不到对话。代价是刷新页面等于重新开始，多设备同步用不了，
+# 这两个功能在演示场景下也没有意义。
+PUBLIC_DEMO = os.getenv("PUBLIC_DEMO", "").strip().lower() in ("1", "true", "yes")
+
 TIMEOUT = 120          # 智能体可能要查好几次资料，多等一会儿
 CHECK_EVERY = 10       # 每隔几秒检查一次另一台设备有没有新对话
 BUSY = "__busy__"      # 自己正在等回答时，暂停检查，免得把自己的新对话当成别人的
@@ -31,6 +53,15 @@ WELCOME = """你好，{name}！我是羽毛球装备小助手 🏸
 下面有几个示例问题，点一下就能问，也可以直接打字。
 手机和电脑用同一个名字，就能看到同样的聊天记录。另一台设备上有新对话时，这里会提醒你。"""
 
+WELCOME_DEMO = """你好！我是羽毛球装备小助手 🏸
+
+我可以帮你：
+- **解答装备问题**：进攻拍和防守拍有什么区别？4U 和 5U 怎么选？
+- **推荐球拍、球鞋、球**：告诉我你的水平和预算，我帮你挑，并给出购买链接
+
+下面有几个示例问题，点一下就能问，也可以直接打字。
+这是公开演示，每次打开页面都是一段新的对话，刷新后不保留。"""
+
 EXAMPLES = [
     "我是新手，预算60美元，推荐一支拍子",
     "进攻拍和防守拍有什么区别？",
@@ -38,6 +69,11 @@ EXAMPLES = [
     "跑鞋能打羽毛球吗？",
     "冬天室内比较冷，应该用什么球速的球？",
 ]
+
+
+def welcome_for(user_id: str) -> str:
+    """演示模式下不显示名字，因为那个名字是随机生成的，给访客看没有意义。"""
+    return WELCOME_DEMO if PUBLIC_DEMO else WELCOME.format(name=user_id)
 
 
 def call_chat(user_id: str, message: str) -> str:
@@ -77,7 +113,7 @@ def load_history(user_id: str):
     欢迎语 + 服务器上保存的对话。
     返回：聊天记录、最后一轮的记号、隐藏"新对话"提示。
     """
-    messages = [{"role": "assistant", "content": WELCOME.format(name=user_id)}]
+    messages = [{"role": "assistant", "content": welcome_for(user_id)}]
     turns = fetch_turns(user_id)
     if turns is None:
         gr.Warning("没能读取之前的对话。")
@@ -96,6 +132,18 @@ def start(name: str):
         return name, gr.update(), gr.update(), [], "", gr.update()
     messages, key, notice = load_history(name)
     return name, gr.update(visible=False), gr.update(visible=True), messages, key, notice
+
+
+def start_demo():
+    """
+    演示模式：打开页面就分配一个随机 id，不经过填名字那一步。
+
+    gr.State 是每个浏览器会话各自一份，所以两个访客拿到的是不同的 id，
+    各自的对话互相读不到。
+    """
+    user_id = "guest-" + uuid.uuid4().hex[:12]
+    messages = [{"role": "assistant", "content": WELCOME_DEMO}]
+    return user_id, messages, "", gr.update(visible=False)
 
 
 def send(message: str, history: list, user_id: str):
@@ -131,7 +179,7 @@ def reset(user_id: str):
         httpx.post(f"{SERVER_URL}/reset/{user_id}", timeout=10)
     except httpx.HTTPError:
         gr.Warning("连不上助手服务，没能清空。")
-    welcome = [{"role": "assistant", "content": WELCOME.format(name=user_id)}]
+    welcome = [{"role": "assistant", "content": welcome_for(user_id)}]
     return welcome, "", gr.update(visible=False)
 
 
@@ -141,27 +189,34 @@ with gr.Blocks(title="羽毛球装备小助手") as demo:
 
     gr.Markdown("# 🏸 羽毛球装备小助手\n新手和初中级球友的装备问答和推荐")
 
-    # 第一步：输入名字
-    with gr.Column(visible=True) as login_box:
+    # 第一步：输入名字。演示模式下跳过这一步，直接进聊天区。
+    with gr.Column(visible=not PUBLIC_DEMO) as login_box:
         name_box = gr.Textbox(label="你的名字", placeholder="例如：xiaowang 或 小王",
                               info="用来记住你的水平、预算和之前聊过的内容")
         start_btn = gr.Button("开始聊天", variant="primary")
 
     # 第二步：聊天
-    with gr.Column(visible=False) as chat_box:
+    with gr.Column(visible=PUBLIC_DEMO) as chat_box:
         # 另一台设备有新对话时才显示，点一下就刷新
         new_notice = gr.Button("📩 你在另一台设备上有新的对话，点这里查看",
                                variant="primary", visible=False)
-        chatbot = gr.Chatbot(height=480, label="对话")
+        # type="messages" 对应下面各处用的 {"role": ..., "content": ...} 格式。
+        # 写出来是为了不依赖 Gradio 不同版本的默认值。
+        chatbot = gr.Chatbot(height=480, label="对话", type="messages")
         msg = gr.Textbox(placeholder="输入你的问题，按回车发送", show_label=False)
         with gr.Row():
             send_btn = gr.Button("发送", variant="primary")
-            refresh_btn = gr.Button("刷新")
+            # 演示模式下只有自己一个会话，没有别处的新对话要拉，刷新按钮没用。
+            refresh_btn = gr.Button("刷新", visible=not PUBLIC_DEMO)
             reset_btn = gr.Button("清空对话")
         gr.Markdown("**示例问题**（点一下直接提问）")
         example_btns = [gr.Button(q, size="sm") for q in EXAMPLES]
 
-    timer = gr.Timer(CHECK_EVERY)
+    # 演示模式下不轮询：每个访客只有自己这一个会话，查不出新东西，白费请求。
+    timer = gr.Timer(CHECK_EVERY, active=not PUBLIC_DEMO)
+
+    if PUBLIC_DEMO:
+        demo.load(start_demo, outputs=[user_id, chatbot, last_key, new_notice])
 
     start_outputs = [user_id, login_box, chat_box, chatbot, last_key, new_notice]
     start_btn.click(start, inputs=name_box, outputs=start_outputs)
