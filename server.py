@@ -16,6 +16,7 @@ from pydantic import BaseModel
 
 from conversation_store import clear_conversation, load_conversation
 from llm_client import HelloAgentsLLM
+from ratelimit import limiter
 from ReAct import ReActAgent, build_tool_executor
 
 MAX_MESSAGE_CHARS = 1000
@@ -63,6 +64,12 @@ def chat(req: ChatRequest):
     if len(message) > MAX_MESSAGE_CHARS:
         raise HTTPException(status_code=400, detail=f"message 太长，最多 {MAX_MESSAGE_CHARS} 个字。")
 
+    # 限流放在建智能体之前：被挡下的请求一次模型都不会调，所以不花钱。
+    # 公开演示没有登录，这是唯一拦住成本的地方。额度见 /usage。
+    allowed, notice = limiter.check(user_id)
+    if not allowed:
+        raise HTTPException(status_code=429, detail=notice)
+
     agent = ReActAgent(llm_client=llm, tool_executor=build_tool_executor(user_id), user_id=user_id)
     try:
         answer = agent.run(message)
@@ -73,6 +80,12 @@ def chat(req: ChatRequest):
     if not answer:
         answer = "抱歉，这个问题我没能完成，可以换个问法再试试。"
     return ChatResponse(reply=answer, asked_user=agent.asked_user)
+
+
+@app.get("/usage")
+def usage():
+    """今天用了多少、还剩多少。公开演示没有登录，靠它看额度。"""
+    return limiter.snapshot()
 
 
 @app.get("/history/{user_id}")

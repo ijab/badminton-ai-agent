@@ -16,6 +16,12 @@ ENV PORT=8080
 # get the named-user page locally.
 ENV PUBLIC_DEMO=1
 
+# Interface language for the public demo. The knowledge base stays Chinese and
+# the model answers in whatever language the visitor writes in, so this only
+# changes the page's own wording and the rate-limit notices. Visitors to the
+# public URL are mostly English speakers; locally the default (zh) applies.
+ENV UI_LANG=en
+
 # Gradio phones home for a version check on startup. Off: one less outbound
 # call that can hang a cold start.
 ENV GRADIO_ANALYTICS_ENABLED=False
