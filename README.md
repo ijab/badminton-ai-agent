@@ -4,8 +4,9 @@ A badminton gear advisor built as a ReAct agent. You ask in plain language —
 *"the grip feels too thick for my hand"* — and it decides which tools to call,
 what to look up, and what to ask you back, then answers with sources.
 
-The ReAct loop is hand-written: no LangChain, no agent framework. The point of
-the project was to find out what the hard parts actually are.
+The ReAct loop is hand-written, without an agent framework. Building it by hand
+is how you find out which parts are actually hard, and what a framework is
+doing for you.
 
 > Code comments and the agent's prompts are in Chinese, because the assistant
 > talks to Chinese-speaking players. This README and the file-level docstrings
