@@ -188,6 +188,17 @@ def same_value(actual, expected) -> bool:
             return False
     return str(actual).lower() == str(expected).lower()
 
+CJK = re.compile(r"[\u4e00-\u9fff]")
+LATIN = re.compile(r"[A-Za-z]")
+URL = re.compile(r"https?://\S+")
+
+def chinese_ratio(text: str) -> float:
+    """Share of Chinese characters among all Chinese + Latin letters, ignoring URLs."""
+    text = URL.sub("", text)
+    cjk = len(CJK.findall(text))
+    latin = len(LATIN.findall(text))
+    total = cjk + latin
+    return cjk / total if total else 0.0
 
 def check_case(expect: dict, calls: list, answer, profile_after: dict, known_models: list,
                sources: str = "") -> list:
@@ -246,6 +257,12 @@ def check_case(expect: dict, calls: list, answer, profile_after: dict, known_mod
         extra = set(profile_after) - ALLOWED_PROFILE_KEYS
         if extra:
             failures.append(f"档案里有不允许的字段：{sorted(extra)}")
+
+    language = expect.get("answer_language")
+    if language == "zh" and chinese_ratio(answer) < 0.5:
+        failures.append(f"答案应该用中文，中文字符只占 {chinese_ratio(answer):.0%}")
+    if language == "en" and CJK.search(URL.sub("", answer)):
+        failures.append("答案应该全用英文，但出现了中文")
 
     return failures
 

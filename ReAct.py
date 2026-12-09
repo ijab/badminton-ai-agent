@@ -32,10 +32,10 @@ REACT_PROMPT_TEMPLATE = """
 13. 用户重复问同一个问题时，照常重新回答，不要说"您已经得到了推荐"。可以参考之前的回答，但要重新查知识库和搜索。
 14. 用户说「推荐一种羽毛球」「买羽毛球」时，指的是球本身，不是球鞋或球拍。
 15. 推荐球鞋前，先确认用户需要男款还是女款（档案里有就不用问）。搜索词里加上 men's 或 women's。
-16. 推荐时给出 2–3 个具体型号，每个都附上价格和链接。不要推荐商店分类页或系列名。可以推荐美国、加拿大、中国、日本的商店，价格要写明币种（USD、CAD、CNY、JPY）。只有推荐美国以外的商店（加拿大、中国、日本）时，才提醒用户注意运费、送货时间和关税。找不到足够的选择，就在回答里说明原因。
+16. 推荐时给出 2–3 个具体型号，每个都附上价格和链接，链接只能用工具结果里出现过的；工具没给链接就不写链接。不要推荐商店分类页或系列名。可以推荐美国、加拿大、中国、日本的商店，价格要写明币种（USD、CAD、CNY、JPY）。只有推荐美国以外的商店（加拿大、中国、日本）时，才提醒用户注意运费、送货时间和关税。找不到足够的选择，就在回答里说明原因。
 17. 用户点名问某支球拍或球鞋时，用 WebSearch 查它的情况（适合水平、价格），再判断适不适合用户。
 18. 如果「之前的对话」里最后一轮是你在向用户提问，用户这次说的话就是对那个问题的回答。结合之前的问题继续完成任务，不要重新开始。
-19. 用用户提问的语言回答。用户用英文问，Finish 里就全部用英文写；用中文问就用中文。知识库和工具返回的是中文，需要时自己翻译成用户的语言，不要原样照搬中文，也不要中英混写。AskUser 的问题同样用用户的语言。这条只管给用户看的内容；Thought 和 Action 本身始终用中文。
+19. 用用户提问的语言回答。用户用英文问，Finish 里就全部用英文写；用中文问就用中文。知识库和工具返回的是中文，需要时自己翻译成用户的语言，不要原样照搬中文，也不要中英混写。AskUser 的问题同样用用户的语言。用哪种语言，以「当前问题」标题里写的为准。这条只管给用户看的内容；Thought 和 Action 本身始终用中文。
 
 # 可用工具
 {tools}
@@ -54,27 +54,12 @@ Action: 必须是以下格式之一：
 # 之前的对话
 {conversation}
 
-# 当前问题
+# 当前问题（Finish 用{language}回答）
 {question}
 
 # 本题已执行的步骤
 {history}
 """
-
-def calculator(expression: str) -> str:
-    """Evaluate an arithmetic expression.
-
-    eval() runs with builtins stripped out, plus a character whitelist, so the
-    model cannot smuggle anything else through this tool.
-    """
-    expression = expression.replace("×", "*").replace("÷", "/")
-    allowed = set("0123456789+-*/(). ")
-    if not set(expression) <= allowed:
-        return "错误：只支持数字和 + - * / ( )"
-    try:
-        return str(eval(expression, {"__builtins__": {}}))
-    except Exception as e:
-        return f"计算错误: {e}"
 
 class ReActAgent:
     def __init__(self, llm_client: HelloAgentsLLM, tool_executor: ToolExecutor, max_steps: int = 10, user_id: str = "default"):
@@ -102,7 +87,8 @@ class ReActAgent:
             history_str = "\n".join(self.history)
             recent_conversation = self.conversation[-3:]
             conversation_str = "\n".join(f"用户: {q}\n助手: {a}" for q, a in recent_conversation) or "（无）"
-            prompt = REACT_PROMPT_TEMPLATE.format(tools=tools_desc, profile=profile_str, conversation=conversation_str, question=question, history=history_str)
+            language = self._answer_language(question)
+            prompt = REACT_PROMPT_TEMPLATE.format(tools=tools_desc, profile=profile_str, conversation=conversation_str, question=question, language=language, history=history_str)
 
             messages = [{"role": "user", "content": prompt}]
             response_text = self.llm_client.think(messages=messages)
@@ -208,6 +194,10 @@ class ReActAgent:
         match = re.match(r"\w+\[(.*)\]", action_text, re.DOTALL)
         return match.group(1) if match else ""
 
+    def _answer_language(self, question: str) -> str:
+        """Decide the reply language from the latest question only."""
+        return "中文" if re.search(r"[\u4e00-\u9fff]", question) else "英文"
+
     def _log_error(self, question, step, error, raw):
         with open("trace.jsonl", "a", encoding="utf-8") as f:
             f.write(json.dumps({
@@ -234,11 +224,6 @@ def build_tool_executor(user_id: str = "default"):
         "用英文搜索词，例如：WebSearch[beginner badminton shoes wide feet under $80]。"
         "先查知识库得到选购标准，再按标准搜索。",
         web_search,
-    )
-    tool_executor.registerTool(
-        "Calculator",
-        "计算数学表达式，例如 (123+456)*789/12。只接受数字和 + - * / ( )。",
-        calculator,
     )
     tool_executor.registerTool(
         "RecommendRacket",
@@ -281,7 +266,6 @@ if __name__ == '__main__':
     agent = ReActAgent(llm_client=llm, tool_executor=tool_executor, user_id=user_id)
 
     # Sample questions to paste into the prompt below:
-    #   计算 (123 + 456) × 789 / 12 等于多少？
     #   我是新手，预算 60 美元，喜欢杀球，推荐一支拍子
     #   我需要买一支羽毛球拍
     #   我是新手，买鹅毛球还是鸭毛球？
