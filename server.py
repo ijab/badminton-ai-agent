@@ -14,10 +14,10 @@ import re
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
-from conversation_store import clear_conversation, load_conversation
+from agents.conversation_store import clear_conversation, load_conversation
 from llm.llm_client import LLMClient
 from ratelimit import limiter
-from ReAct import ReActAgent, build_tool_executor
+from agents.react_agent import ReActAgent, build_tool_executor
 
 MAX_MESSAGE_CHARS = 1000
 

@@ -29,9 +29,9 @@ os.chdir(BASE_DIR)
 sys.path.insert(0, BASE_DIR)
 
 from llm.llm_client import LLMClient
-from ReAct import ReActAgent, build_tool_executor
+from agents.react_agent import ReActAgent, build_tool_executor
 from tools.user_profile import PROFILE_FILE
-from conversation_store import CONVERSATION_FILE, clear_conversation
+from agents.conversation_store import CONVERSATION_FILE, clear_conversation
 
 CASES_FILE = os.path.join(BASE_DIR, "test_cases.json")
 RACKETS_FILE = os.path.join(BASE_DIR, "rackets.json")

@@ -8,7 +8,7 @@ from tools.ask_user import ask_user
 from tools.semantic_search import semantic_search
 from tools.user_profile import load_user_profile, make_save_user_profile
 from tools.web_search import web_search
-from conversation_store import load_conversation, save_conversation
+from agents.conversation_store import load_conversation, save_conversation
 from config import TRACE_FILE
 
 # The prompt the agent rebuilds on every step. Rules 13 and 18 in particular
@@ -20,7 +20,7 @@ REACT_PROMPT_TEMPLATE = """
 # 规则
 1. 回答装备概念问题前，先用 SearchKnowledge 查知识库。查不到就说不确定，不要编造。
 2. 推荐球拍优先用 RecommendRacket。它返回了 2 个以上合适的选择，就不用再上网搜索。推荐球拍时，先给出最合适的一支，如果工具还返回了其他选择，可以简短列出作为备选。
-3. 用户说出自己的水平、预算或打法时，调用 SaveUserProfile 保存。
+3. 用户说出自己的水平、预算或打法时，第一步先调用 SaveUserProfile 保存，然后再做其他事（比如 RecommendRacket）。档案里已经有相同的信息就不用再存。
 4. 推荐前先看「用户档案」部分。档案里已有的信息直接使用，不要再问。
 5. 只有在推荐球拍时，如果档案和用户的问题里都没有水平或预算，才用 AskUser 询问，用 AskUser 询问，不要猜。
 6. 用户提到受伤或疼痛时，建议咨询医生或专业教练，不给医疗建议。
@@ -198,8 +198,21 @@ class ReActAgent:
         return (match.group(1), match.group(2)) if match else (None, None)
 
     def _parse_action_input(self, action_text: str):
-        match = re.match(r"\w+\[(.*)\]", action_text, re.DOTALL)
-        return match.group(1) if match else ""
+        """
+        Take the text inside Action: Name[...].
+
+        The model sometimes leaves off the closing "]" (or its output gets cut off),
+        so the "]" is optional. Don't search for the last "]" in the text instead:
+        a Finish answer can contain markdown links like [name](url), and without the
+        closing "]" that would cut the answer off at the last link.
+        """
+        match = re.match(r"\w+\[(.*)", action_text, re.DOTALL)
+        if not match:
+            return ""
+        body = match.group(1).rstrip()
+        if body.endswith("]"):
+            body = body[:-1]
+        return body
 
     def _answer_language(self, question: str) -> str:
         """Decide the reply language from the latest question only."""
@@ -218,7 +231,7 @@ class ReActAgent:
 def build_tool_executor(user_id: str = "default"):
     """Register every tool.
 
-    ReAct.py and run_eval.py both call this, so evaluation exercises exactly the
+    agents/react_agent.py and run_eval.py both call this, so evaluation exercises exactly the
     tool descriptions the agent runs with. If the two drifted apart the eval
     scores would stop meaning anything.
     """

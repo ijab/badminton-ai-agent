@@ -12,7 +12,7 @@ How it works:
        search is weak on very short queries such as a single product word.
 
 The return format matches tools/search_knowledge.py, so the two are
-interchangeable where ReAct.py registers the tool.
+interchangeable where agents/react_agent.py registers the tool.
 """
 import hashlib
 import json

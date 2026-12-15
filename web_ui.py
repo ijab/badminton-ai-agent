@@ -45,7 +45,7 @@ CHECK_EVERY = 10       # 每隔几秒检查一次另一台设备有没有新对�
 BUSY = "__busy__"      # 自己正在等回答时，暂停检查，免得把自己的新对话当成别人的
 
 # Interface language. The knowledge base is in Chinese, but the model answers
-# in whatever language the visitor writes in (rule 19 in ReAct.py), so the page
+# in whatever language the visitor writes in (rule 19 in agents/react_agent.py), so the page
 # only needs its own wording translated. Default zh for local use; the
 # Dockerfile sets UI_LANG=en so the public demo greets English speakers.
 UI_LANG = "en" if os.getenv("UI_LANG", "zh").strip().lower().startswith("en") else "zh"
