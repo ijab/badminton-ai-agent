@@ -1,5 +1,5 @@
 """
-semantic_search_tool.py: search the knowledge base by meaning.
+tools/semantic_search.py: search the knowledge base by meaning.
 
 How it works:
     1. An embedding model turns each knowledge section into a vector. Text with
@@ -11,7 +11,7 @@ How it works:
     4. If nothing clears the threshold, fall back to keyword search. Semantic
        search is weak on very short queries such as a single product word.
 
-The return format matches search_knowledge_tool.py, so the two are
+The return format matches tools/search_knowledge.py, so the two are
 interchangeable where ReAct.py registers the tool.
 """
 import hashlib
@@ -22,7 +22,7 @@ import os
 from dotenv import load_dotenv
 from openai import OpenAI
 
-from search_knowledge_tool import KNOWLEDGE_DIR, load_sections, search_knowledge
+from tools.search_knowledge import KNOWLEDGE_DIR, load_sections, search_knowledge
 
 load_dotenv()
 

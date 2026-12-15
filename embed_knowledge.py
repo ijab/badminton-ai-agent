@@ -11,8 +11,8 @@ embed_knowledge.py：把知识库的每一段变成向量，保存到 knowledge/
 import json
 import time
 
-from search_knowledge_tool import load_sections
-from semantic_search_tool import EMBED_MODEL, INDEX_FILE, embed, section_text, text_hash
+from tools.search_knowledge import load_sections
+from tools.semantic_search import EMBED_MODEL, INDEX_FILE, embed, section_text, text_hash
 
 
 def main():

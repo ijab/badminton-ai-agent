@@ -30,7 +30,7 @@ sys.path.insert(0, BASE_DIR)
 
 from llm_client import HelloAgentsLLM
 from ReAct import ReActAgent, build_tool_executor
-from save_user_profile import PROFILE_FILE
+from tools.user_profile import PROFILE_FILE
 from conversation_store import CONVERSATION_FILE, clear_conversation
 
 CASES_FILE = os.path.join(BASE_DIR, "test_cases.json")

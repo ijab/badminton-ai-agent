@@ -2,8 +2,8 @@
 retrieval_eval.py：检索评测。只测知识库查找，不调用对话模型。
 
 用法：
-    python retrieval_eval.py                      测试关键词查找（search_knowledge_tool.py）
-    python retrieval_eval.py --semantic           测试语义搜索（semantic_search_tool.py）
+    python retrieval_eval.py                      测试关键词查找（tools/search_knowledge.py）
+    python retrieval_eval.py --semantic           测试语义搜索（tools/semantic_search.py）
     python retrieval_eval.py --semantic --sweep   试一组相似度门槛，帮你选 MIN_SIMILARITY
     加上 -v                                       显示每个问题查到了哪几段（语义搜索还会显示相似度）
 
@@ -27,7 +27,7 @@ import sys
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE_DIR)
 
-from search_knowledge_tool import search_knowledge
+from tools.search_knowledge import search_knowledge
 
 CASES_FILE = os.path.join(BASE_DIR, "retrieval_cases.json")
 TYPE_NAMES = {"keyword": "关键词问题", "colloquial": "口语化问题", "none": "无答案问题"}
@@ -82,7 +82,7 @@ def run_keyword(cases: list, verbose: bool):
 
 
 def run_semantic(cases: list, verbose: bool, sweep: bool):
-    import semantic_search_tool as sst
+    import tools.semantic_search as sst
 
     # 所有问题一次变成向量，省请求次数
     ranked = sst.rank(sst.embed([c["query"] for c in cases]))
@@ -97,7 +97,7 @@ def run_semantic(cases: list, verbose: bool, sweep: bool):
             cols = [f"{stats[t][0]}/{stats[t][1]}" if t in stats else "-"
                     for t in ("keyword", "colloquial", "none")]
             print(f"{threshold:<6.2f} {cols[0]:8s} {cols[1]:8s} {cols[2]:8s} {sum(oks)}/{len(oks)}")
-        print(f"\n现在的门槛是 MIN_SIMILARITY = {sst.MIN_SIMILARITY}（在 semantic_search_tool.py 里改）")
+        print(f"\n现在的门槛是 MIN_SIMILARITY = {sst.MIN_SIMILARITY}（在 tools/semantic_search.py 里改）")
         print("选门槛的原则：无答案问题要全部通过，在这个前提下口语化问题越多越好。")
         return
 

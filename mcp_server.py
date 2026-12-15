@@ -9,8 +9,8 @@ import sys
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 
 from mcp.server.mcpserver import MCPServer
-from badminton_recommend_racket import recommend_racket as recommend_racket_json
-from semantic_search_tool import semantic_search
+from tools.recommend_racket import recommend_racket as recommend_racket_json
+from tools.semantic_search import semantic_search
 
 mcp = MCPServer("badminton")
 

@@ -10,7 +10,7 @@ import json
 import os
 
 from config import CONVERSATIONS_DIR
-from save_user_profile import DEFAULT_USER, profile_path
+from tools.user_profile import DEFAULT_USER, profile_path
 
 MAX_TURNS = 10          # 文件里最多保留几轮。放进提示词的轮数由 ReAct.py 决定
 
