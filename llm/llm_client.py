@@ -6,7 +6,7 @@ from typing import List, Dict
 # 加载 .env 文件中的环境变量
 load_dotenv()
 
-class HelloAgentsLLM:
+class LLMClient:
     """
     为本书 "Hello Agents" 定制的LLM客户端。
     它用于调用任何兼容OpenAI接口的服务，并默认使用流式响应。
@@ -67,7 +67,7 @@ class HelloAgentsLLM:
 # --- 客户端使用示例 ---
 if __name__ == '__main__':
     try:
-        llmClient = HelloAgentsLLM()
+        llmClient = LLMClient()
         
         exampleMessages = [
             {"role": "system", "content": "You are a helpful assistant that writes Python code."},

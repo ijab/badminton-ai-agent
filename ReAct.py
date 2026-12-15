@@ -1,7 +1,7 @@
 import re
 import json
 import time
-from llm_client import HelloAgentsLLM
+from llm.llm_client import LLMClient
 from tools.executor import ToolExecutor
 from tools.recommend_racket import recommend_racket
 from tools.ask_user import ask_user
@@ -63,7 +63,7 @@ Action: 必须是以下格式之一：
 """
 
 class ReActAgent:
-    def __init__(self, llm_client: HelloAgentsLLM, tool_executor: ToolExecutor, max_steps: int = 10, user_id: str = "default"):
+    def __init__(self, llm_client: LLMClient, tool_executor: ToolExecutor, max_steps: int = 10, user_id: str = "default"):
         self.llm_client = llm_client
         self.tool_executor = tool_executor
         self.max_steps = max_steps
@@ -268,7 +268,7 @@ def build_tool_executor(user_id: str = "default"):
 if __name__ == '__main__':
     user_id = input("请输入你的名字（直接回车就用 default）: ").strip() or "default"
 
-    llm = HelloAgentsLLM()
+    llm = LLMClient()
     tool_executor = build_tool_executor(user_id)
     agent = ReActAgent(llm_client=llm, tool_executor=tool_executor, user_id=user_id)
 

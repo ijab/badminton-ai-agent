@@ -28,7 +28,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 os.chdir(BASE_DIR)
 sys.path.insert(0, BASE_DIR)
 
-from llm_client import HelloAgentsLLM
+from llm.llm_client import LLMClient
 from ReAct import ReActAgent, build_tool_executor
 from tools.user_profile import PROFILE_FILE
 from conversation_store import CONVERSATION_FILE, clear_conversation
@@ -402,7 +402,7 @@ def main():
                 backups[path] = f.read()
 
     try:
-        llm = HelloAgentsLLM()
+        llm = LLMClient()
         results = run_cases(cases, llm, quiet, pause)
     finally:
         for path in (PROFILE_FILE, CONVERSATION_FILE):

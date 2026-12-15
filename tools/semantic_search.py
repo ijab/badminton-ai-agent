@@ -39,7 +39,7 @@ _index = None
 
 
 def get_client() -> OpenAI:
-    """Same key and base URL as llm_client.py (Gemini's OpenAI-compatible endpoint)."""
+    """Same key and base URL as llm/llm_client.py (Gemini's OpenAI-compatible endpoint)."""
     global _client
     if _client is None:
         _client = OpenAI(api_key=os.getenv("LLM_API_KEY"), base_url=os.getenv("LLM_BASE_URL"))

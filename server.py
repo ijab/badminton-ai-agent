@@ -15,14 +15,14 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
 from conversation_store import clear_conversation, load_conversation
-from llm_client import HelloAgentsLLM
+from llm.llm_client import LLMClient
 from ratelimit import limiter
 from ReAct import ReActAgent, build_tool_executor
 
 MAX_MESSAGE_CHARS = 1000
 
 app = FastAPI(title="羽毛球助手", description="新手装备问答和推荐")
-llm = HelloAgentsLLM()      # 所有用户共用一个模型客户端
+llm = LLMClient()      # 所有用户共用一个模型客户端
 
 
 class ChatRequest(BaseModel):
