@@ -69,6 +69,7 @@ class ReActAgent:
         self.user_id = user_id
         self.history = []
         self.conversation = load_conversation(user_id)
+        self._load_user_profile()
         self.asked_user = False      # did this turn end by asking the user something?
         self.last_question = ""
 
@@ -82,13 +83,11 @@ class ReActAgent:
             print(f"\n--- 第 {current_step} 步 ---")
 
             tools_desc = self.tool_executor.getAvailableTools()
-            profile = load_user_profile(self.user_id)
-            profile_str = json.dumps(profile, ensure_ascii=False) if profile else "（暂无，用户还没提供水平、预算等信息）"
             history_str = "\n".join(self.history)
             recent_conversation = self.conversation[-3:]
             conversation_str = "\n".join(f"用户: {q}\n助手: {a}" for q, a in recent_conversation) or "（无）"
             language = self._answer_language(question)
-            prompt = REACT_PROMPT_TEMPLATE.format(tools=tools_desc, profile=profile_str, conversation=conversation_str, question=question, language=language, history=history_str)
+            prompt = REACT_PROMPT_TEMPLATE.format(tools=tools_desc, profile=self.profile_str , conversation=conversation_str, question=question, language=language, history=history_str)
 
             messages = [{"role": "user", "content": prompt}]
             response_text = self.llm_client.think(messages=messages)
@@ -168,6 +167,9 @@ class ReActAgent:
                     "observation": observation,
                 }, ensure_ascii=False) + "\n")
             # ---- end trace log ----
+
+            if tool_name == "SaveUserProfile":
+                self._load_user_profile()
             
             print(f"👀 观察: {observation}")
             self.history.append(f"Action: {action}")
@@ -176,6 +178,10 @@ class ReActAgent:
         print("已达到最大步数，流程终止。")
         return None
 
+    def _load_user_profile(self):
+        self.profile = load_user_profile(self.user_id)
+        self.profile_str = json.dumps(self.profile, ensure_ascii=False) if self.profile else "（暂无，用户还没提供水平、预算等信息）"
+    
     def _parse_output(self, text: str):
         # Thought: runs until "Action:" or end of text
         thought_match = re.search(r"Thought:\s*(.*?)(?=\nAction:|$)", text, re.DOTALL)
