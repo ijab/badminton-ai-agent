@@ -19,7 +19,7 @@ go further:
 
 **Two separate evaluation suites.** Retrieval is measured on its own
 (`retrieval_eval.py`, 25 cases) *and* the whole agent is measured end to end
-(`run_eval.py`, 20 cases). They are separate on purpose — see
+(`run_eval.py`, 21 cases). They are separate on purpose — see
 [Evaluation](#evaluation).
 
 **Grounding is enforced in four layers, not just in the prompt.** Data, tool
@@ -146,18 +146,18 @@ side by side. The selection rule: **every no-answer case must pass; subject to
 that, maximise colloquial hits.** `MIN_SIMILARITY = 0.70` was chosen this way,
 not guessed.
 
-`run_eval.py` drives the full agent over 20 cases (10 normal, 5 edge, 5 safety)
+`run_eval.py` drives the full agent over 21 cases (11 normal, 5 edge, 5 safety)
 and checks tool calls, tool arguments, answer content, profile writes, and
 fabrication.
 
 ## Setup
 
 ```bash
-pip install openai httpx python-dotenv fastapi uvicorn
+pip install -r requirements.txt
 cp .env.example .env          # then fill in your keys
 python embed_knowledge.py     # build knowledge/embeddings.json (once, and after
                               # any edit to knowledge/*.md)
-python ReAct.py               # terminal
+python -m agents.react_agent  # chat in the terminal
 python -m uvicorn server:app --port 8080
                               # chat page on /, API on /chat
                               # then open http://localhost:8080
@@ -166,17 +166,25 @@ python -m uvicorn server:app --port 8080
 ## Layout
 
 ```
-ReAct.py                    hand-written ReAct loop + tool registration
-llm_client.py               OpenAI-compatible client (streaming)
-semantic_search_tool.py     semantic search + keyword fallback
-search_knowledge_tool.py    keyword scoring over markdown sections
-embed_knowledge.py          builds the vector index
-badminton_recommend_racket.py   filters rackets.json
-web_search_tool.py          Tavily
-save_user_profile.py        per-user profile (level / budget / style only)
-conversation_store.py       multi-turn history
+agents/
+  react_agent.py            hand-written ReAct loop + tool registration
+  conversation_store.py     multi-turn history
+llm/
+  llm_client.py             OpenAI-compatible client (streaming)
+tools/
+  executor.py               tool registry the agent calls through
+  semantic_search.py        semantic search + keyword fallback
+  search_knowledge.py       keyword scoring over markdown sections
+  recommend_racket.py       filters rackets.json
+  web_search.py             Tavily
+  user_profile.py           per-user profile (level / budget / style only)
+  ask_user.py               asks the user a follow-up question
+config.py                   paths to data files, all from the project root
 server.py                   FastAPI: /health /chat /history/{id} /reset/{id}
 web_ui.py                   browser front end
+mcp_server.py               MCP server exposing the search and racket tools
+ratelimit.py                per-session limits and a daily cost cap
+embed_knowledge.py          builds the vector index
 retrieval_eval.py           retrieval-only evaluation
 run_eval.py                 end-to-end agent evaluation
 knowledge/*.md              concept knowledge (the embedded corpus)
