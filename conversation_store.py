@@ -9,9 +9,9 @@
 import json
 import os
 
-from save_user_profile import BASE_DIR, DEFAULT_USER, profile_path
+from config import CONVERSATIONS_DIR
+from save_user_profile import DEFAULT_USER, profile_path
 
-CONVERSATIONS_DIR = os.path.join(BASE_DIR, "conversations")
 MAX_TURNS = 10          # 文件里最多保留几轮。放进提示词的轮数由 ReAct.py 决定
 
 

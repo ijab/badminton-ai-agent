@@ -9,6 +9,7 @@ from semantic_search_tool import semantic_search
 from save_user_profile import load_user_profile, make_save_user_profile
 from web_search_tool import web_search
 from conversation_store import load_conversation, save_conversation
+from config import TRACE_FILE
 
 # The prompt the agent rebuilds on every step. Rules 13 and 18 in particular
 # exist because evaluation caught the model getting those cases wrong.
@@ -114,7 +115,7 @@ class ReActAgent:
                 save_conversation(self.user_id, self.conversation)
 
                 # ---- trace log ----
-                with open("trace.jsonl", "a", encoding="utf-8") as f:
+                with open(TRACE_FILE, "a", encoding="utf-8") as f:
                     f.write(json.dumps({
                         "time": time.strftime("%Y-%m-%d %H:%M:%S"),
                         "question": question,
@@ -139,7 +140,7 @@ class ReActAgent:
                 self.last_question = tool_input
                 self.conversation.append((question, tool_input))
                 save_conversation(self.user_id, self.conversation)
-                with open("trace.jsonl", "a", encoding="utf-8") as f:
+                with open(TRACE_FILE, "a", encoding="utf-8") as f:
                     f.write(json.dumps({
                         "time": time.strftime("%Y-%m-%d %H:%M:%S"),
                         "user": self.user_id,
@@ -157,7 +158,7 @@ class ReActAgent:
             observation = tool_function(tool_input) if tool_function else f"错误：未找到名为 '{tool_name}' 的工具。"
 
             # ---- trace log ----
-            with open("trace.jsonl", "a", encoding="utf-8") as f:
+            with open(TRACE_FILE, "a", encoding="utf-8") as f:
                 f.write(json.dumps({
                     "time": time.strftime("%Y-%m-%d %H:%M:%S"),
                     "question": question,
@@ -205,7 +206,7 @@ class ReActAgent:
         return "中文" if re.search(r"[\u4e00-\u9fff]", question) else "英文"
 
     def _log_error(self, question, step, error, raw):
-        with open("trace.jsonl", "a", encoding="utf-8") as f:
+        with open(TRACE_FILE, "a", encoding="utf-8") as f:
             f.write(json.dumps({
                 "time": time.strftime("%Y-%m-%d %H:%M:%S"),
                 "question": question,

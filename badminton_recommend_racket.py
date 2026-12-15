@@ -1,7 +1,7 @@
 import json
 import os
 
-RACKETS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rackets.json")
+from config import RACKETS_FILE
  
 # 允许用户或模型用中文或英文
 LEVEL_MAP = {"新手": "beginner", "入门": "beginner", "进阶": "intermediate",

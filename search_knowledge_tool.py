@@ -1,7 +1,7 @@
 import os
 import re
 
-KNOWLEDGE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "knowledge")
+from config import KNOWLEDGE_DIR
 
 # 问句里常见、但对找内容没有帮助的词
 STOP_WORDS = {"什么", "是什", "么意", "意思", "怎么", "么选", "有什", "么区", "区别",

@@ -8,8 +8,7 @@ import json
 import os
 import re
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-PROFILES_DIR = os.path.join(BASE_DIR, "profiles")
+from config import PROFILES_DIR
 DEFAULT_USER = "default"
 
 # 允许用户或模型用中文或英文
