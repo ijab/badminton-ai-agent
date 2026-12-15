@@ -12,7 +12,7 @@ import os
 from config import CONVERSATIONS_DIR
 from tools.user_profile import DEFAULT_USER, profile_path
 
-MAX_TURNS = 10          # 文件里最多保留几轮。放进提示词的轮数由 agents/react_agent.py 决定
+MAX_TURNS = 10          # 文件里最多保留几轮。放进提示词的轮数由 agents/manual_agent.py 决定
 
 
 def conversation_path(user_id: str = DEFAULT_USER) -> str:

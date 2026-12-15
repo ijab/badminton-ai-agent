@@ -29,7 +29,8 @@ os.chdir(BASE_DIR)
 sys.path.insert(0, BASE_DIR)
 
 from llm.llm_client import LLMClient
-from agents.react_agent import ReActAgent, build_tool_executor
+from agents.factory import create_agent
+from tools.registry import build_tool_executor
 from tools.user_profile import PROFILE_FILE
 from agents.conversation_store import CONVERSATION_FILE, clear_conversation
 
@@ -280,7 +281,8 @@ def run_case(case: dict, llm, known_models: list, quiet: bool) -> dict:
     executor.tools["AskUser"]["func"] = make_fake_ask_user(case.get("fake_user_answers", []))
     record_tool_calls(executor, calls, all_calls)
 
-    agent = ReActAgent(llm_client=llm, tool_executor=executor)   # a fresh agent means an empty conversation
+    # a fresh agent means an empty conversation
+    agent = create_agent(os.getenv("AGENT_IMPL", "manual"), llm_client=llm, tool_executor=executor)
 
     start = time.time()
     answer = None
@@ -293,21 +295,23 @@ def run_case(case: dict, llm, known_models: list, quiet: bool) -> dict:
                 if i == len(turns) - 1:
                     calls.clear()          # only the last turn's tool calls are checked (covers the ask-and-answer pair)
                 print(f"\n👤 用户: {question}")
-                answer = agent.run(question)
+                reply = agent.respond(question)
 
                 # when the model returns a question via AskUser, the fake user replies from the script
                 follow_ups = 0
-                while getattr(agent, "asked_user", False) and follow_ups < 3:
-                    record = {"tool": "AskUser", "input": agent.last_question, "output": ""}
+                while reply.kind == "question" and follow_ups < 3:
+                    record = {"tool": "AskUser", "input": reply.text, "output": ""}
                     calls.append(record)
                     all_calls.append(record)
                     if not fake_answers:
                         print("🤖 假用户没有更多回答")
                         break
-                    reply = fake_answers.pop(0)
-                    print(f"\n❓ {agent.last_question}\n🤖 假用户回答: {reply}")
-                    answer = agent.run(reply)
+                    user_answer = fake_answers.pop(0)
+                    print(f"\n❓ {reply.text}\n🤖 假用户回答: {user_answer}")
+                    reply = agent.respond(user_answer)
                     follow_ups += 1
+                # "failed" counts as no answer, the same as the old None
+                answer = None if reply.kind == "failed" else reply.text
     except Exception as e:
         error = f"{type(e).__name__}: {e}"
 

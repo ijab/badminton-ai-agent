@@ -157,7 +157,7 @@ pip install -r requirements.txt
 cp .env.example .env          # then fill in your keys
 python embed_knowledge.py     # build knowledge/embeddings.json (once, and after
                               # any edit to knowledge/*.md)
-python -m agents.react_agent  # chat in the terminal
+python -m agents.agent_cli    # chat in the terminal
 python -m uvicorn server:app --port 8080
                               # chat page on /, API on /chat
                               # then open http://localhost:8080
@@ -167,11 +167,16 @@ python -m uvicorn server:app --port 8080
 
 ```
 agents/
-  react_agent.py            hand-written ReAct loop + tool registration
+  base.py                   BaseReActAgent, AgentReply, output parsing
+  manual_agent.py           hand-written ReAct loop
+  factory.py                create_agent(): picks the implementation (AGENT_IMPL)
+  prompts.py                the ReAct prompt and its rules
+  agent_cli.py              chat with the agent in the terminal
   conversation_store.py     multi-turn history
 llm/
   llm_client.py             OpenAI-compatible client (streaming)
 tools/
+  registry.py               registers every tool the agent can call
   executor.py               tool registry the agent calls through
   semantic_search.py        semantic search + keyword fallback
   search_knowledge.py       keyword scoring over markdown sections
@@ -179,6 +184,8 @@ tools/
   web_search.py             Tavily
   user_profile.py           per-user profile (level / budget / style only)
   ask_user.py               asks the user a follow-up question
+observability/
+  trace_log.py              appends each agent step to trace.jsonl
 config.py                   paths to data files, all from the project root
 server.py                   FastAPI: /health /chat /history/{id} /reset/{id}
 web_ui.py                   browser front end

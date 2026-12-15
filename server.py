@@ -9,6 +9,7 @@ server.py：把羽毛球助手变成网络服务。
 
 然后用浏览器打开 http://127.0.0.1:8080/docs ，可以直接在网页上试用接口。
 """
+import os
 import re
 
 from fastapi import FastAPI, HTTPException
@@ -17,9 +18,12 @@ from pydantic import BaseModel
 from agents.conversation_store import clear_conversation, load_conversation
 from llm.llm_client import LLMClient
 from ratelimit import limiter
-from agents.react_agent import ReActAgent, build_tool_executor
+from agents.factory import create_agent
+from tools.registry import build_tool_executor
 
 MAX_MESSAGE_CHARS = 1000
+# Which agent implementation to run: "manual" (hand-written loop) or "langgraph".
+AGENT_IMPL = os.getenv("AGENT_IMPL", "manual")
 
 app = FastAPI(title="羽毛球助手", description="新手装备问答和推荐")
 llm = LLMClient()      # 所有用户共用一个模型客户端
@@ -70,16 +74,15 @@ def chat(req: ChatRequest):
     if not allowed:
         raise HTTPException(status_code=429, detail=notice)
 
-    agent = ReActAgent(llm_client=llm, tool_executor=build_tool_executor(user_id), user_id=user_id)
+    agent = create_agent(AGENT_IMPL, llm_client=llm,
+                         tool_executor=build_tool_executor(user_id), user_id=user_id)
     try:
-        answer = agent.run(message)
+        reply = agent.respond(message)
     except Exception as e:
         print(f"❌ 处理 {user_id} 的请求时出错：{type(e).__name__}: {e}")
         raise HTTPException(status_code=500, detail="助手出了点问题，请稍后再试。")
 
-    if not answer:
-        answer = "抱歉，这个问题我没能完成，可以换个问法再试试。"
-    return ChatResponse(reply=answer, asked_user=agent.asked_user)
+    return ChatResponse(reply=reply.text, asked_user=(reply.kind == "question"))
 
 
 @app.get("/usage")
