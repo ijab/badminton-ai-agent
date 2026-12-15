@@ -5,9 +5,9 @@ server.py：把羽毛球助手变成网络服务。
     pip install fastapi uvicorn
 
 启动：
-    uvicorn server:app --port 8000
+    python -m uvicorn server:app --port 8080
 
-然后用浏览器打开 http://127.0.0.1:8000/docs ，可以直接在网页上试用接口。
+然后用浏览器打开 http://127.0.0.1:8080/docs ，可以直接在网页上试用接口。
 """
 import re
 

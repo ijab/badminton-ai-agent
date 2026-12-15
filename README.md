@@ -158,7 +158,9 @@ cp .env.example .env          # then fill in your keys
 python embed_knowledge.py     # build knowledge/embeddings.json (once, and after
                               # any edit to knowledge/*.md)
 python ReAct.py               # terminal
-python server.py              # HTTP API on /chat
+python -m uvicorn server:app --port 8080
+                              # chat page on /, API on /chat
+                              # then open http://localhost:8080
 ```
 
 ## Layout

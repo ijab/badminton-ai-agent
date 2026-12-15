@@ -7,7 +7,7 @@ web_ui.py：羽毛球助手的聊天网页。
 两种跑法：
 
 1. 本地开发 —— 两个进程，用名字区分用户
-       窗口 1：python -m uvicorn server:app --port 8000      ← 先启动接口
+       窗口 1：python -m uvicorn server:app --port 8080      ← 先启动接口
        窗口 2：python web_ui.py                               ← 再启动网页
    然后用浏览器打开 http://127.0.0.1:7860
    同一个 Wi-Fi 下的手机，打开 http://<这台电脑的IP>:7860 也能用。
@@ -30,8 +30,8 @@ import gradio as gr
 import httpx
 
 # 挂在 server.py 里时，接口就是本进程自己，端口由 PORT 决定（容器里是 8080）。
-# 单独跑 web_ui.py 时，接口在另一个进程的 8000 端口。
-SERVER_URL = os.getenv("API_BASE_URL") or f"http://127.0.0.1:{os.getenv('PORT', '8000')}"
+# 单独跑 web_ui.py 时，接口在另一个进程的 8080 端口。
+SERVER_URL = os.getenv("API_BASE_URL") or f"http://127.0.0.1:{os.getenv('PORT', '8080')}"
 
 # 公开演示模式。
 # 名字是唯一的身份，谁填 ijab 就能读到 ijab 的全部聊天记录——本地自己用没问题，
@@ -90,7 +90,7 @@ STRINGS = {
         "examples_label": "**示例问题**（点一下直接提问）",
         "new_notice": "📩 你在另一台设备上有新的对话，点这里查看",
         "thinking": "⏳ 正在查资料，请稍等…",
-        "no_connect": "⚠️ 连不上助手服务。请先运行：python -m uvicorn server:app --port 8000",
+        "no_connect": "⚠️ 连不上助手服务。请先运行：python -m uvicorn server:app --port 8080",
         "too_slow": "⚠️ 助手想得太久了，请再试一次。",
         "generic_error": "助手出了点问题，请稍后再试。",
         "history_failed": "没能读取之前的对话。",
@@ -136,7 +136,7 @@ This is a public demo of a personal project. Each visit starts a fresh conversat
         "examples_label": "**Example questions** (click one to ask it)",
         "new_notice": "📩 You have a new conversation on another device. Click here to see it.",
         "thinking": "⏳ Looking it up, one moment…",
-        "no_connect": "⚠️ Cannot reach the assistant service. Start it first: python -m uvicorn server:app --port 8000",
+        "no_connect": "⚠️ Cannot reach the assistant service. Start it first: python -m uvicorn server:app --port 8080",
         "too_slow": "⚠️ The assistant took too long. Please try again.",
         "generic_error": "Something went wrong. Please try again in a moment.",
         "history_failed": "Could not load the earlier conversation.",
@@ -260,6 +260,12 @@ def reset(user_id: str):
     return welcome, "", gr.update(visible=False)
 
 
+# Gradio 5 needs type="messages" to use the {"role", "content"} format.
+# Gradio 6 only supports that format and removed the argument, so pass it on 5 only.
+GRADIO_MAJOR = int(gr.__version__.split(".")[0])
+CHATBOT_KWARGS = {"type": "messages"} if GRADIO_MAJOR < 6 else {}
+
+
 with gr.Blocks(title=T["title"]) as demo:
     user_id = gr.State("")
     last_key = gr.State("")          # 这个页面看到的最后一轮对话的记号
@@ -279,7 +285,7 @@ with gr.Blocks(title=T["title"]) as demo:
                                variant="primary", visible=False)
         # type="messages" 对应下面各处用的 {"role": ..., "content": ...} 格式。
         # 写出来是为了不依赖 Gradio 不同版本的默认值。
-        chatbot = gr.Chatbot(height=480, label=T["chat_label"], type="messages")
+        chatbot = gr.Chatbot(height=480, label=T["chat_label"], **CHATBOT_KWARGS)
         msg = gr.Textbox(placeholder=T["msg_placeholder"], show_label=False)
         with gr.Row():
             send_btn = gr.Button(T["send_btn"], variant="primary")
