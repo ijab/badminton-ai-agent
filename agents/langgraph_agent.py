@@ -57,9 +57,33 @@ class LangGraphReActAgent(BaseReActAgent):
         }
 
     def respond(self, message) -> AgentReply:
-        result = self.graph.invoke({"question": message}, self.config, version="v2")
+        snapshot = self.graph.get_state(self.config)
+        if snapshot.interrupts:                  # 图停在interrupts上，说明正在等回答
+            result = self.graph.invoke(Command(resume=message), self.config, version="v2")
+        else:
+            result = self.graph.invoke({"question": message}, self.config, version="v2")
+
+        if result.interrupts:              # 又停下来了：这次的回复是一个追问
+            ask = result.interrupts[0].value
+            # 在图外面保存对话、写 trace（和 manual 版 AskUser 分支做的一样）
+            self.conversation.append((message, ask))
+            save_conversation(self.user_id, self.conversation)
+            trace(user=self.user_id, question=message, asked_user=ask)
+            print(f"❓ 向用户提问: {ask}")
+            return AgentReply(ask, "question")
+
         state = result.value
-        return AgentReply(state["reply_text"], state["reply_kind"])
+
+        final_answer = state["reply_text"]
+
+        if state["reply_kind"] == "answer":
+            self.conversation.append((message, final_answer))
+            save_conversation(self.user_id, self.conversation)
+
+            trace(question=message, step=state["step"], thought=state["thought"],
+                    action=state["action"], **{"final answer": final_answer})
+
+        return AgentReply(final_answer, state["reply_kind"])
 
     def _build_graph(self):
         builder = StateGraph(BadmintonAgentState)
@@ -181,7 +205,15 @@ class LangGraphReActAgent(BaseReActAgent):
         return output
 
     def _handle_ask_user(self, state: BadmintonAgentState):
-        pass
+        answer = interrupt(state["tool_input"])
+
+        history = state["history"] + [f"Action: {state['action']}",
+                                    f"Observation: 用户回答：{answer}"]
+
+        trace(user=self.user_id, question=state["question"], step=state["step"],
+                        thought=state["thought"], action=state["action"], asked_user=state["tool_input"], user_answer=answer)
+        
+        return {"history": history}
 
     def _route_after_parse(self, state: BadmintonAgentState) -> Literal[
         "prepare_prompt", "call_tool", "handle_ask_user", "finalize_answer", "max_steps_fallback"]:
@@ -201,16 +233,8 @@ class LangGraphReActAgent(BaseReActAgent):
         raise ValueError(f"route_after_parse: unexpected state, action={state['action']!r}, tool_name={state['tool_name']!r}")
 
     def _finalize_answer(self, state: BadmintonAgentState):
-        action, thought, question, current_step = state["action"], state["thought"], state["question"], state["step"]
-        
         # Finish: pull out the final answer and stop
-        final_answer = parse_action_input(action)
-
-        self.conversation.append((question, final_answer))
-        save_conversation(self.user_id, self.conversation)
-
-        trace(question=question, step=current_step, thought=thought,
-                action=action, **{"final answer": final_answer})
+        final_answer = parse_action_input(state["action"])
 
         print(f"🎉 最终答案: {final_answer}")
         return {"reply_text": final_answer, "reply_kind": "answer"}
