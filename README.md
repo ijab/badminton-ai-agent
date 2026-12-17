@@ -4,9 +4,10 @@ A badminton gear advisor built as a ReAct agent. You ask in plain language —
 *"the grip feels too thick for my hand"* — and it decides which tools to call,
 what to look up, and what to ask you back, then answers with sources.
 
-The ReAct loop is hand-written, without an agent framework. Building it by hand
-is how you find out which parts are actually hard, and what a framework is
-doing for you.
+The ReAct loop is written twice: once by hand, without an agent framework, and
+once as a LangGraph graph. Both sit behind the same interface, so the same evals
+and the same web page run against either. Building it by hand first is how you
+find out which parts are actually hard, and what a framework is doing for you.
 
 > Code comments and the agent's prompts are in Chinese, because the assistant
 > talks to Chinese-speaking players. This README and the file-level docstrings
@@ -28,7 +29,9 @@ return values, prompt, and the eval harness each do part of the work — see
 
 ## How a message flows
 
-`ReActAgent.run(question)` is a loop that runs at most 10 steps. Each step:
+`agent.respond(message)` returns an `AgentReply(text, kind)`, where `kind` is
+`answer`, `question` (the agent is asking the user something) or `failed`. In the
+hand-written version, `respond()` is a loop that runs at most 10 steps. Each step:
 
 1. **Rebuild the whole prompt** — tool descriptions, the user's profile, the last
    3 conversation turns, the current question, and the steps taken so far.
@@ -47,11 +50,52 @@ return values, prompt, and the eval harness each do part of the work — see
 **`AskUser` does not block.** Most tutorial implementations call `input()` inside
 the loop. Here the question is returned as the reply and the loop ends; the
 user's next message is the answer (prompt rule 18 tells the model to connect
-them). That is what makes the agent usable behind an HTTP endpoint.
+them). That is what makes the agent usable behind an HTTP endpoint. The
+LangGraph version does the same job with `interrupt()`, and keeps the run's
+history across the pause (see below).
 
 **A malformed response is not an error.** If the model forgets to emit an
 `Action:`, the loop feeds that back as an observation and lets the model correct
 itself on the next step.
+
+## Two implementations
+
+Set `AGENT_IMPL` to `manual` (default) or `langgraph`. `agents/factory.py` builds
+the matching class; the CLI, the server and `run_eval.py` all go through it.
+
+The LangGraph version (`agents/langgraph_agent.py`) is the same loop drawn as a
+graph:
+
+```
+START -> start_turn -> prepare_prompt -> call_llm -> parse_output -> route_after_parse
+  route_after_parse, checked in this order:
+    no LLM response              -> max_steps_fallback -> END
+    Finish[...]                  -> finalize_answer -> END
+    AskUser[...]                 -> handle_ask_user (interrupt) -> prepare_prompt
+    step >= max_steps            -> max_steps_fallback -> END
+    no parsable action           -> prepare_prompt (retry)
+    any other tool               -> call_tool -> prepare_prompt
+```
+
+What the graph version does differently, and why:
+
+- **`AskUser` pauses the run instead of ending it.** `handle_ask_user` calls
+  `interrupt()`. The next message resumes the same run with
+  `Command(resume=...)`, so the model still sees what it already looked up.
+  The hand-written version starts over and relies on conversation history.
+- **State lives in a checkpointer, one thread per user** (`thread_id = user_id`).
+  The checkpointer is module-level because the server builds a new agent for
+  every request; an instance-level one would forget the paused run.
+- **Nothing with side effects runs before `interrupt()`.** On resume, LangGraph
+  runs that node again from the top. Saving the conversation is done in
+  `respond()`, outside the graph, so each turn is written exactly once, with the
+  message the user actually sent.
+- **Finish and AskUser are accepted on the last step.** The step limit is checked
+  only before a route that goes back to the LLM, so a good answer on step 10 is
+  not thrown away.
+- **`recursion_limit` is set from `max_steps`.** LangGraph's default of 25
+  super-steps would stop the run around step 6, since one tool step passes
+  through four nodes.
 
 ## Two data sources, only one of them embedded
 
@@ -126,6 +170,7 @@ python retrieval_eval.py                      # keyword search
 python retrieval_eval.py --semantic           # semantic search
 python retrieval_eval.py --semantic --sweep   # threshold sweep
 python run_eval.py                            # full agent
+AGENT_IMPL=langgraph python run_eval.py       # full agent, LangGraph version
 ```
 
 **Why two suites.** An end-to-end score hides retrieval failures: the model
@@ -163,12 +208,20 @@ python -m uvicorn server:app --port 8080
                               # then open http://localhost:8080
 ```
 
+To run the LangGraph version, set `AGENT_IMPL` first:
+
+```bash
+AGENT_IMPL=langgraph python -m agents.agent_cli      # bash
+$env:AGENT_IMPL="langgraph"; python -m agents.agent_cli   # PowerShell
+```
+
 ## Layout
 
 ```
 agents/
   base.py                   BaseReActAgent, AgentReply, output parsing
   manual_agent.py           hand-written ReAct loop
+  langgraph_agent.py        the same agent as a LangGraph graph
   factory.py                create_agent(): picks the implementation (AGENT_IMPL)
   prompts.py                the ReAct prompt and its rules
   agent_cli.py              chat with the agent in the terminal
@@ -206,3 +259,8 @@ rackets.json                structured racket data (not embedded)
   output, but **prices are not yet checked** — which is the next thing to add.
 - The profile stores only level, budget and play style. Anything else the user
   asks to remember is declined honestly.
+- The LangGraph version uses an in-memory checkpointer, so a follow-up question
+  that is still waiting for an answer is lost if the server restarts. A
+  persistent checkpointer (SQLite or Postgres) would fix that.
+- The LangGraph version has passed spot checks but has not yet been run through
+  the full end-to-end suite.
