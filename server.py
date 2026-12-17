@@ -24,6 +24,7 @@ from tools.registry import build_tool_executor
 MAX_MESSAGE_CHARS = 1000
 # Which agent implementation to run: "manual" (hand-written loop) or "langgraph".
 AGENT_IMPL = os.getenv("AGENT_IMPL", "manual")
+print(f"使用 {AGENT_IMPL} 版本的 agent")
 
 app = FastAPI(title="羽毛球助手", description="新手装备问答和推荐")
 llm = LLMClient()      # 所有用户共用一个模型客户端
