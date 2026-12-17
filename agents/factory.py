@@ -5,5 +5,6 @@ def create_agent(impl: str = "manual", **kwargs) -> BaseReActAgent:
         from agents.manual_agent import ManualReActAgent
         return ManualReActAgent(**kwargs)
     if impl == "langgraph":
-        raise NotImplementedError("LangGraph agent is not written yet")
+        from agents.langgraph_agent import LangGraphReActAgent
+        return LangGraphReActAgent(**kwargs)
     raise ValueError(f"Unknown agent impl: {impl}")

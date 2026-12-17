@@ -2,7 +2,6 @@ from agents.base import (AgentReply, BaseReActAgent, answer_language,
                          parse_action, parse_action_input, parse_output)
 from agents.conversation_store import save_conversation
 from observability.trace_log import trace, log_error
-from agents.prompts import REACT_PROMPT_TEMPLATE
 
 class ManualReActAgent(BaseReActAgent):
     def __init__(self, llm_client, tool_executor, max_steps = 10, user_id = "default"):
@@ -13,20 +12,14 @@ class ManualReActAgent(BaseReActAgent):
     def respond(self, question: str) -> AgentReply:
         self.history = []
         current_step = 0
-        language = "中文"
+        language = answer_language(question)
 
         while current_step < self.max_steps:
             current_step += 1
             print(f"\n--- 第 {current_step} 步 ---")
 
-            tools_desc = self.tool_executor.getAvailableTools()
-            history_str = "\n".join(self.history)
-            recent_conversation = self.conversation[-3:]
-            conversation_str = "\n".join(f"用户: {q}\n助手: {a}" for q, a in recent_conversation) or "（无）"
-            language = answer_language(question)
-            prompt = REACT_PROMPT_TEMPLATE.format(tools=tools_desc, profile=self.profile_str , conversation=conversation_str, question=question, language=language, history=history_str)
+            messages = self._prepare_prompt(question)
 
-            messages = [{"role": "user", "content": prompt}]
             response_text = self.llm_client.think(messages=messages)
             if not response_text:
                 log_error(question, current_step, "LLM未能返回有效响应", response_text)
@@ -85,9 +78,20 @@ class ManualReActAgent(BaseReActAgent):
             self.history.append(f"Observation: {observation}")
 
         print("已达到最大步数，流程终止。")
+        log_error(question, current_step, "已达到最大步数", response_text)
 
         if language == "中文":
             can_not_solve_answer = "抱歉，这个问题我没能处理完，请换个说法再问一次。"
         else:
             can_not_solve_answer = "Sorry, I couldn't finish answering this. Please try asking another way."
         return AgentReply(can_not_solve_answer, "failed")
+
+    def _prepare_prompt(self, question: str) -> list[dict]:
+        history_str = "\n".join(self.history)
+        recent_conversation = self.conversation[-3:]
+        conversation_str = "\n".join(f"用户: {q}\n助手: {a}" for q, a in recent_conversation) or "（无）"
+        language = answer_language(question)
+        prompt = self.format_prompt(profile=self.profile_str, 
+                                              conversation=conversation_str, question=question, language=language, history=history_str)
+
+        return [{"role": "user", "content": prompt}]

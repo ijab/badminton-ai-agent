@@ -1,5 +1,7 @@
+import os
+
 from llm.llm_client import LLMClient
-from agents.manual_agent import ManualReActAgent
+from agents.factory import create_agent
 from tools.registry import build_tool_executor
 
 
@@ -8,7 +10,9 @@ if __name__ == '__main__':
 
     llm = LLMClient()
     tool_executor = build_tool_executor(user_id)
-    agent = ManualReActAgent(llm_client=llm, tool_executor=tool_executor, user_id=user_id)
+    agent_impl = os.getenv("AGENT_IMPL", "manual")
+    agent = create_agent(agent_impl, llm_client=llm, tool_executor=tool_executor, user_id=user_id)
+    print(f"使用 {agent_impl} 版本的 agent")
 
     # Sample questions to paste into the prompt below:
     #   我是新手，预算 60 美元，喜欢杀球，推荐一支拍子

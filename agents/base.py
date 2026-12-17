@@ -7,7 +7,9 @@ from llm.llm_client import LLMClient
 from tools.executor import ToolExecutor
 from agents.conversation_store import load_conversation
 from tools.user_profile import load_user_profile
+from agents.prompts import REACT_PROMPT_TEMPLATE
 
+ReplyKind = Literal["answer", "question", "failed"]
 
 @dataclass
 class AgentReply:
@@ -15,7 +17,7 @@ class AgentReply:
     # "answer":   the final answer
     # "question": the agent is asking the user something; the next message is the reply
     # "failed":   the agent gave up (no LLM response, or ran out of steps); text is an apology
-    kind: Literal["answer", "question", "failed"]
+    kind: ReplyKind
 
 class BaseReActAgent(ABC):
     def __init__(self, llm_client: LLMClient, tool_executor: ToolExecutor, max_steps: int = 10, user_id: str = "default"):
@@ -31,6 +33,13 @@ class BaseReActAgent(ABC):
     def respond(self, message: str) -> AgentReply:
         pass 
 
+    def format_prompt(self, profile: str, conversation: str, question: str, language: str, history: str) -> str:
+        tools_desc = self.tool_executor.getAvailableTools()    
+        
+        prompt = REACT_PROMPT_TEMPLATE.format(tools=tools_desc, profile=profile, 
+                                                conversation=conversation, question=question, language=language, history=history)
+        return prompt
+        
     def _load_user_profile(self):
         self.profile = load_user_profile(self.user_id)
         self.profile_str = json.dumps(self.profile, ensure_ascii=False) if self.profile else "（暂无，用户还没提供水平、预算等信息）"
