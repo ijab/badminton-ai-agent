@@ -8,7 +8,6 @@ load_dotenv()
 
 class LLMClient:
     """
-    为本书 "Hello Agents" 定制的LLM客户端。
     它用于调用任何兼容OpenAI接口的服务，并默认使用流式响应。
     """
     def __init__(self, model: str = None, apiKey: str = None, baseUrl: str = None, timeout: int = None):
@@ -28,8 +27,16 @@ class LLMClient:
     def think(self, messages: List[Dict[str, str]], temperature: float = 0) -> str:
         """
         调用大语言模型进行思考，并返回其响应。
+        如果返回空内容（比如 Gemini 的 malformed_response），用稍高的 temperature 重试一次。
         """
         messages[-1]["content"] += " /no_think"      # 关闭思考模式
+        text = self._call_once(messages, temperature)
+        if not text:
+            print("🔁 LLM 返回空内容，用 temperature=0.3 重试一次")
+            text = self._call_once(messages, 0.3)
+        return text
+    
+    def _call_once(self, messages: List[Dict[str, str]], temperature: float = 0) -> str | None:
         print(f"🧠 正在调用 {self.model} 模型...")
         try:
             extra = {"reasoning_effort": "none"} if "localhost" in str(self.client.base_url) else {}
@@ -46,9 +53,12 @@ class LLMClient:
             # 处理流式响应
             print("✅ 大语言模型响应成功:")
             collected_content = []
+            finish_reason = None
             for chunk in response:
                 if not chunk.choices:
                     continue
+                if chunk.choices[0].finish_reason:
+                    finish_reason = chunk.choices[0].finish_reason
                 delta = chunk.choices[0].delta
                 # 3. 如果模型还在思考，打一个点，让你知道它没卡住
                 if getattr(delta, "reasoning", None) or getattr(delta, "reasoning_content", None):
@@ -58,7 +68,12 @@ class LLMClient:
                 print(content, end="", flush=True)
                 collected_content.append(content)
             print()  # 在流式输出结束后换行
-            return "".join(collected_content)
+
+            text = "".join(collected_content)
+            if not text:
+                print(f"⚠️ LLM 返回空内容，finish_reason={finish_reason}")
+
+            return text
 
         except Exception as e:
             print(f"❌ 调用LLM API时发生错误: {e}")
